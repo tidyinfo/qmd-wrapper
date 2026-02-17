@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build:
+    name: Build Release Binary
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        targets: x86_64-unknown-linux-musl
+    
+    - name: Install musl tools
+      run: sudo apt-get update && sudo apt-get install -y musl-tools musl-dev
+    
+    - name: Build release binary
+      run: cargo build --release --target x86_64-unknown-linux-musl --locked
+    
+    - name: Create release archive
+      run: |
+        mkdir -p release
+        cp target/x86_64-unknown-linux-musl/release/qmd release/
+        cp README.md release/
+        cp LICENSE release/
+        cd release
+        tar czvf qmd-wrapper-${{ github.ref_name }}-linux-x86_64.tar.gz qmd LICENSE
+        zip qmd-wrapper-${{ github.ref_name }}-linux-x86_64.zip qmd LICENSE
+    
+    - name: Create Release
+      uses: softprops/action-gh-release@v1
+      with:
+        files: release/*
+        draft: true
+        generate_release_notes: true
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
